@@ -1,0 +1,246 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  windows:
+    name: Release Windows (instalador + ZIP)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Instalar NSIS
+        run: choco install nsis --no-progress -y
+      - name: Validar tag y extraer notas
+        id: version
+        shell: bash
+        env:
+          SIGNPATH_ENABLED: ${{ vars.SIGNPATH_ENABLED }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Tag inválido: $TAG (se espera vX.Y.Z o vX.Y.Z-pre)" >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          CARGO_VERSION="$(grep -m1 -E '^version = "' Cargo.toml | tr -d '\r' | sed -E 's/^version = "(.*)"$/\1/')"
+          if [[ "$VERSION" != "$CARGO_VERSION" ]]; then
+            echo "El tag $TAG no coincide con la versión del workspace ($CARGO_VERSION)" >&2
+            exit 1
+          fi
+          PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            PRERELEASE="true"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          MARKER="## [$VERSION]"
+          awk -v marker="$MARKER" '
+            index($0, marker) == 1 {out=1; next}
+            out && /^## \[/ {exit}
+            out {print}
+          ' CHANGELOG.md | tr -d '\r' > release-notes.md
+          if [[ ! -s release-notes.md ]]; then
+            echo "No se encontró la sección $MARKER en CHANGELOG.md" >&2
+            exit 1
+          fi
+          {
+            echo ""
+            echo "## Code signing policy"
+            echo ""
+            echo "Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Consulta la [política de firma del proyecto](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}#code-signing-policy)."
+            echo ""
+            echo "## Notas de firma"
+            echo ""
+            if [[ "${SIGNPATH_ENABLED:-}" == "true" ]]; then
+              echo "- Windows: ejecutables e instalador firmados con Authenticode mediante SignPath Foundation (gratis para proyectos open source). La primera descarga puede mostrar un aviso de SmartScreen mientras se acumula la reputación."
+            elif [[ -n "${WINDOWS_CERT_PFX_BASE64:-}" ]]; then
+              echo "- Windows: ejecutables e instalador firmados con Authenticode."
+            else
+              echo "- Windows: compilación sin firmar; SmartScreen puede mostrar un aviso."
+            fi
+            echo "- Esta release publica las dos opciones para Windows x64: instalador NSIS y ZIP portable."
+          } >> release-notes.md
+      - name: Compilar binarios Windows
+        run: cargo build --release --locked -p mp3gain-cli -p mp3gain-gui
+      - name: Preparar binarios para firmar con SignPath
+        if: vars.SIGNPATH_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "signpath-binaries"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item target\release\mp3gain.exe, target\release\mp3gain-gui.exe $stage
+          if ((Get-ChildItem $stage -Filter *.exe).Count -ne 2) { throw "Faltan binarios para firmar" }
+      - name: Subir binarios a firmar
+        id: upload-signpath-binaries
+        if: vars.SIGNPATH_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signpath-binaries
+          path: ${{ runner.temp }}/signpath-binaries/*.exe
+          if-no-files-found: error
+      - name: Firmar ejecutables con SignPath Foundation
+        if: vars.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_BINARIES_ARTIFACT_CONFIGURATION }}
+          github-artifact-id: ${{ steps.upload-signpath-binaries.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signpath-signed-binaries
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+      - name: Instalar y verificar ejecutables firmados
+        if: vars.SIGNPATH_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $signedDir = Join-Path $env:RUNNER_TEMP "signpath-signed-binaries"
+          $signed = Get-ChildItem $signedDir -Filter *.exe -Recurse
+          foreach ($name in @("mp3gain.exe", "mp3gain-gui.exe")) {
+            $file = $signed | Where-Object Name -eq $name | Select-Object -First 1
+            if (-not $file) { throw "SignPath no devolvió $name firmado" }
+            $destination = Join-Path "target\release" $name
+            Copy-Item $file.FullName $destination -Force
+            $sig = Get-AuthenticodeSignature $destination
+            if ($sig.Status -ne "Valid") { throw "$name no tiene una firma Authenticode válida: $($sig.Status)" }
+          }
+      - name: Firmar ejecutables (opcional)
+        if: env.WINDOWS_CERT_PFX_BASE64 != '' && vars.SIGNPATH_ENABLED != 'true'
+        shell: pwsh
+        run: |
+          $certPath = Join-Path $env:RUNNER_TEMP "signtool.pfx"
+          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe no encontrado" }
+          & $signtool.FullName sign /fd SHA256 /f $certPath /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 target\release\mp3gain.exe target\release\mp3gain-gui.exe
+          if ($LASTEXITCODE -ne 0) { throw "Error firmando ejecutables" }
+      - name: Empaquetar NSIS y ZIP portable
+        shell: pwsh
+        run: |
+          $nsis = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { $nsis = Join-Path $env:ProgramFiles "NSIS\makensis.exe" }
+          if (-not (Test-Path $nsis)) {
+            $command = Get-Command makensis.exe -ErrorAction SilentlyContinue
+            if ($command) { $nsis = $command.Source }
+          }
+          if (-not (Test-Path $nsis)) { throw "makensis.exe no encontrado tras instalar NSIS" }
+          Write-Host "Usando $nsis"
+          pwsh -File packaging/windows/package.ps1 -Version "${{ steps.version.outputs.version }}" -TargetDir "target/release" -OutDir "dist" -Nsis $nsis
+      - name: Subir instalador a firmar
+        id: upload-signpath-installer
+        if: vars.SIGNPATH_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signpath-installer
+          path: dist/MP3Gain-${{ steps.version.outputs.version }}-windows-x64-setup.exe
+          if-no-files-found: error
+      - name: Firmar instalador con SignPath Foundation
+        if: vars.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION }}
+          github-artifact-id: ${{ steps.upload-signpath-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signpath-signed-installer
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+      - name: Instalar y verificar instalador firmado
+        if: vars.SIGNPATH_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $name = "MP3Gain-${{ steps.version.outputs.version }}-windows-x64-setup.exe"
+          $signedDir = Join-Path $env:RUNNER_TEMP "signpath-signed-installer"
+          $file = Get-ChildItem $signedDir -Filter *.exe -Recurse | Where-Object Name -eq $name | Select-Object -First 1
+          if (-not $file) { throw "SignPath no devolvió el instalador firmado" }
+          $destination = Join-Path "dist" $name
+          Copy-Item $file.FullName $destination -Force
+          $sig = Get-AuthenticodeSignature $destination
+          if ($sig.Status -ne "Valid") { throw "El instalador no tiene una firma Authenticode válida: $($sig.Status)" }
+      - name: Firmar instalador (opcional)
+        if: env.WINDOWS_CERT_PFX_BASE64 != '' && vars.SIGNPATH_ENABLED != 'true'
+        shell: pwsh
+        run: |
+          $certPath = Join-Path $env:RUNNER_TEMP "signtool.pfx"
+          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          $setup = Get-ChildItem dist/MP3Gain-*-setup.exe | Select-Object -First 1
+          & $signtool.FullName sign /fd SHA256 /f $certPath /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $setup.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Error firmando el instalador" }
+      - name: Verificar artefactos Windows
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/MP3Gain-*-portable.zip | Select-Object -First 1
+          $setup = Get-ChildItem dist/MP3Gain-*-setup.exe | Select-Object -First 1
+          if (-not $zip -or -not $setup) { throw "Faltan artefactos de Windows" }
+          $extract = Join-Path $env:RUNNER_TEMP "mp3gain-release-zip"
+          Expand-Archive -Path $zip.FullName -DestinationPath $extract -Force
+          & (Join-Path $extract "mp3gain.exe") --version
+          $guiVersion = (Get-Item (Join-Path $extract "mp3gain-gui.exe")).VersionInfo.ProductVersion
+          if (-not $guiVersion) { throw "El ejecutable GUI no tiene recurso de versión" }
+          if ("${{ vars.SIGNPATH_ENABLED }}" -eq "true") {
+            foreach ($name in @("mp3gain.exe", "mp3gain-gui.exe")) {
+              $sig = Get-AuthenticodeSignature (Join-Path $extract $name)
+              if ($sig.Status -ne "Valid") { throw "Firma Authenticode inválida en $name : $($sig.Status)" }
+            }
+            $setupSignature = Get-AuthenticodeSignature $setup.FullName
+            if ($setupSignature.Status -ne "Valid") { throw "Firma Authenticode inválida en el instalador: $($setupSignature.Status)" }
+          }
+          $installDir = Join-Path $env:RUNNER_TEMP "mp3gain-release-install"
+          Start-Process -FilePath $setup.FullName -ArgumentList "/S", "/D=$installDir" -Wait
+          if (-not (Test-Path (Join-Path $installDir "mp3gain-gui.exe"))) { throw "El instalador no instaló la GUI" }
+      - name: Añadir SHA-256 a las notas de release
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+            "- ``$($_.Name)``: ``$hash``"
+          }
+          Add-Content -Path release-notes.md -Value ("`n## SHA-256`n`n" + ($lines -join "`n") + "`n")
+      - name: Atestación de procedencia de GitHub
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+      - name: Crear release de GitHub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $assets = @(Get-ChildItem dist -File | Sort-Object Name | ForEach-Object FullName)
+          if ($assets.Count -ne 2) { throw "Se esperaban 2 artefactos en dist y hay $($assets.Count)" }
+          $ghArgs = @('release', 'create', $env:TAG, '--title', "MP3Gain Rust $env:TAG", '--notes-file', 'release-notes.md')
+          if ($env:PRERELEASE -eq 'true') { $ghArgs += '--prerelease' }
+          $ghArgs += $assets
+          & gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create falló con código $LASTEXITCODE" }

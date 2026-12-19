@@ -1,0 +1,15 @@
+case_id	kind	fixtures	track_lufs	track_lra	track_true_peak_db	min_gain	max_gain	album_lufs	album_lra	album_true_peak_db	album_min_gain	album_max_gain
+track_mp3_cbr_44100	track	real/mpeg1_44100_stereo_cbr_128.mp3	-7.161	-	-5.843	132	210	-	-	-	-	-
+track_mp3_mono_44100	track	real/mpeg1_44100_mono_cbr_64.mp3	-10.243	-	-6.447	133	210	-	-	-	-	-
+track_mp3_cbr_48000	track	real/mpeg1_48000_stereo_cbr_128.mp3	-7.130	-	-6.279	132	210	-	-	-	-	-
+track_mp3_noise_vbr	track	real/mpeg1_44100_stereo_noise_vbr_q4.mp3	-8.316	-	-2.718	181	210	-	-	-	-	-
+track_mp3_sweep_32000	track	real/mpeg1_32000_stereo_sweep_cbr_96.mp3	-4.410	-	-5.955	132	210	-	-	-	-	-
+track_mp3_mpeg2_22050	track	real/mpeg2_22050_stereo_cbr_64.mp3	-7.133	-	-6.257	122	193	-	-	-	-	-
+track_mp3_mpeg25_11025	track	real/mpeg25_11025_stereo_cbr_32.mp3	-7.071	-	-5.432	135	210	-	-	-	-	-
+track_aac_stereo	track	aac/aac_stereo_44100_lc_128k.m4a	-6.690	-	-1.074	106	187	-	-	-	-	-
+track_aac_mono	track	aac/aac_mono_44100_lc_64k.m4a	-9.773	-	-1.422	110	187	-	-	-	-	-
+track_aac_5_1	track	aac/aac_5_1_44100_lc_256k.m4a	-2.085	-	-3.145	116	182	-	-	-	-	-
+album_mp3_pair	album	real/mpeg1_44100_stereo_cbr_128.mp3,real/mpeg1_44100_mono_cbr_64.mp3	-	-	-	-	-	-8.448	0.809	-5.843	132	210
+album_mixed_mp3_aac	album	real/mpeg1_44100_stereo_cbr_128.mp3,aac/aac_stereo_44100_lc_128k.m4a	-	-	-	-	-	-6.919	0.172	-1.074	106	210
+peak_mp3_cbr_44100	peak	real/mpeg1_44100_stereo_cbr_128.mp3	-7.161	-	-5.843	132	210	-	-	-	-	-
+peak_aac_stereo	peak	aac/aac_stereo_44100_lc_128k.m4a	-6.690	-	-1.074	106	187	-	-	-	-	-

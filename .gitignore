@@ -1,0 +1,14 @@
+legacy/mp3gain/Debug/
+legacy/mp3gain/Release/
+legacy/mp3gain/*.exe
+legacy/mp3gain/*.o
+legacy/mp3gain/mp3gain
+legacy/mp3gain/mp3gain.1
+legacy/mp3gain/mpglibDBL/*.o
+/legacy/installer/vb
+/legacy/mp3gain/.vs/
+/legacy/website/.idea
+*.vcxproj.user
+/target/
+/target-asan/
+/dist/

@@ -1,0 +1,26 @@
+[package]
+name = "mp3gain-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "LGPL-2.1-or-later"
+description = "Orquestación de análisis, edición de ganancia y etiquetas de MP3Gain"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mp3gain-core = { path = "../mp3gain-core", version = "2.0.0-rc.2" }
+mp3gain-loudness = { path = "../mp3gain-loudness", version = "2.0.0-rc.2" }
+mp3gain-mp3 = { path = "../mp3gain-mp3", version = "2.0.0-rc.2" }
+mp3gain-replaygain = { path = "../mp3gain-replaygain", version = "2.0.0-rc.2" }
+mp3gain-tags = { path = "../mp3gain-tags", version = "2.0.0-rc.2" }
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+tempfile.workspace = true

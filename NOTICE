@@ -1,0 +1,76 @@
+MP3Gain Rust — fork y reescritura en Rust de MP3Gain / AACGain
+==============================================================
+
+MP3Gain Rust es un fork independiente y una reescritura en Rust de MP3Gain y
+AACGain. Es una versión nueva, creada y mantenida por Liubis Lastre con
+contribuciones de la comunidad de MP3Gain Rust, que no está afiliada,
+patrocinada ni respaldada por los autores originales.
+
+Autor y mantenedor del fork: Liubis Lastre — https://github.com/LiubisLastre
+
+Software original y autores
+---------------------------
+
+- MP3Gain 1.6.2 — Copyright (C) 2001-2009 Glen Sawyer. Sitio original:
+  https://mp3gain.sourceforge.net/
+- AACGain 1.9.0 (soporte AAC/MP4 sobre MP3Gain) — Copyright (C) 2004-2010
+  David Lasker, Altos Design, Inc.
+- Colaboradores históricos: Stefan Partheymüller, John Zitterkopf,
+  Artur Polaczynski, Mark Armbrust y otros colaboradores del proyecto.
+
+Copyright (C) 2026 Liubis Lastre y colaboradores de MP3Gain Rust.
+
+Esta obra es un port derivado de MP3Gain 1.6.2 y AACGain 1.9.0. Los cambios
+propios de la reescritura se distribuyen bajo las licencias indicadas abajo. Se
+conservan los avisos de copyright y las licencias originales en:
+
+- `legacy/mp3gain/lgpl.txt` — GNU Lesser General Public License v2.1.
+- `legacy/aacgain/COPYING` — GNU General Public License v2.
+
+Licencias del workspace Rust:
+
+- `crates/mp3gain-core`, `crates/mp3gain-replaygain`, `crates/mp3gain-loudness`,
+  `crates/mp3gain-mp3`, `crates/mp3gain-tags`, `crates/mp3gain-engine` y
+  `crates/mp3gain-harness`: LGPL-2.1-or-later (derivados del núcleo MP3 de
+  MP3Gain).
+- `crates/mp3gain-i18n`, `crates/mp3gain-cli`, `crates/mp3gain-gui` y
+  `crates/mp3gain-aac`: GPL-2.0-or-later (la integración AAC deriva de AACGain
+  y el binario final debe poder enlazarla).
+
+Código de terceros vendorizado en `crates/mp3gain-aac/vendor/`:
+
+- FAAD2 2.7 — Copyright (C) 2003-2005 M. Bakker, Nero AG, y colaboradores;
+  GPL-2.0-or-later. El archivo `faad2/COPYING` incluye el aviso histórico de
+  Nero/Ahead sobre usos no-GPL; esta obra se distribuye íntegramente bajo GPL.
+- mp4v2 r355 — The Original Code is MPEG4IP; Copyright (C) Cisco Systems Inc.
+  2001-2005 y Ximpo Group Ltd. 2003-2004, con contribuciones de Dave Mackie,
+  Alix Marchandise-Franquet, Bill May y otros. Las cabeceras de las fuentes
+  declaran MPL-1.1 y el archivo `mp4v2/COPYING` contiene la GNU Library General
+  Public License v2 (LGPL-2.0). Se conservan ambos textos y los avisos
+  originales; la combinación con GPL-2.0-or-later hereda la del AACGain 1.9
+  legado (ver ADR 0006 y `crates/mp3gain-aac/vendor/PROVENANCE.md`).
+- Archivos de AACGain 1.9 (`decoder.c`, `syntax.c`, `aacgaini.h`, `aacgainf.h`,
+  `MP4MetaFile.cpp`, `MP4MetaFile.h`) — Copyright (C) David Lasker, 2004-2010,
+  Altos Design, Inc.; GPL-2.0-or-later; derivados de FAAD2 2.7.
+
+La GUI usa dependencias permisivas auditadas: Iced (MIT), rfd (MIT), `png`,
+`directories`, `serde`, `serde_json` y `sys-locale` (MIT/Apache-2.0). El motor
+usa `chrono` (MIT/Apache-2.0) para la comparación de fechas locales de análisis
+legados; la GUI usa `winreg` (MIT) solo en Windows y en modo de lectura para el
+importador del registro clásico; los ejecutables de Windows incrustan icono y
+versión con `winresource` (MIT, build-dependency solo Windows). De forma
+transitiva aparecen `clipboard-win` y `error-code` (BSL-1.0), `hexf-parse`
+(CC0-1.0) y `resvg`/`usvg`/`option-ext` (MPL-2.0, copyleft débil compatible con
+GPL 2.0+ mediante la cláusula de licencia secundaria de MPL §3.3). Todas están
+permitidas en `deny.toml` y auditadas con `cargo-deny`.
+
+El logotipo y los iconos actuales de MP3Gain Rust
+(`crates/mp3gain-gui/assets/icons/logo.svg`,
+`crates/mp3gain-gui/assets/icons/logo.png`, `packaging/windows/mp3gain.ico` y
+`packaging/linux/mp3gain.png`) son propios de esta versión y se generan a partir
+de ese SVG. Los iconos históricos de MP3Gain/AACGain siguen en `legacy/` con su
+atribución original, pero ya no se usan en los artefactos.
+
+El texto completo de LGPL 2.1 está en `LICENSE-LGPL-2.1` y el de GPL 2 está en
+`LICENSE-GPL-2.0`. Cualquier dependencia de terceros debe usar una licencia
+permisiva compatible y está sujeta a revisión mediante `cargo-deny`.

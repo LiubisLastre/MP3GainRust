@@ -1,0 +1,7 @@
+schema=1
+kind=aac
+legacy_binary_file=aacgain
+legacy_binary_sha256=8fca820c4570d99a0a80412edd7d82a13e2d91485c2c0a797f2416129f5c5077
+cases=25
+oracle=scripts/build_aac_oracle.sh
+output_hash_note=sha256 con creation_time y modification_time de mvhd/tkhd/mdhd puestos a cero para .m4a/.mp4/.m4p

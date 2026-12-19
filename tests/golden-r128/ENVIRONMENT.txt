@@ -1,0 +1,8 @@
+schema=1
+kind=r128
+reference=mp3gain-loudness v0.1.0 (EBU R128 / ITU-R BS.1770 K-weighting, 4x true peak)
+captured_with=mp3gain-cli v0.1.0 analyze --analysis-mode=r128 --json
+tolerances=track/album loudness +-0.1 LU; true peak +-0.2 dBTP; loudness range +-1.0 LU; min/max global_gain exact
+corpus=tests/corpus (LAME 3.100 real MP3 and AAC fixtures documented in tests/corpus/real/README.md and tests/corpus/aac/README.md)
+cases=14
+notes=Valores deterministas del medidor puro en Rust; contraste opcional con FFmpeg (ebur128/peak=true) en CI Ubuntu con tolerancias +-0.1 LU / +-0.2 dBTP.

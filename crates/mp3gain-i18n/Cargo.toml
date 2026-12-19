@@ -1,0 +1,21 @@
+[package]
+name = "mp3gain-i18n"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-2.0-or-later"
+description = "Catálogos i18n versionados de MP3Gain (inglés/español embebidos y catálogos externos)"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+directories.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sys-locale.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

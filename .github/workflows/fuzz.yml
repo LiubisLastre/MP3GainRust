@@ -1,0 +1,37 @@
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: cargo-fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [scan, edit, tags, aac]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - name: Dependencias del vendor C/C++ (Linux)
+        run: sudo apt-get update && sudo apt-get install -y build-essential
+      - name: Instalar cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      - name: Fuzzing de ${{ matrix.target }}
+        env:
+          # Instrumentar también el vendor C/C++ de mp3gain-aac con ASan.
+          CFLAGS: "-O1 -g -fsanitize=address -fno-omit-frame-pointer"
+          CXXFLAGS: "-O1 -g -fsanitize=address -fno-omit-frame-pointer"
+        run: cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=60 -max_len=1048576

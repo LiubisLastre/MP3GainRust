@@ -1,0 +1,25 @@
+MP3Gain Rust — fork en Rust de MP3Gain / AACGain
+================================================
+
+MP3Gain Rust is an independent fork and Rust rewrite of MP3Gain 1.6.2 (by Glen
+Sawyer) and AACGain 1.9.0 (by David Lasker, Altos Design, Inc.). It is a new
+version created and maintained by Liubis Lastre with contributions from the
+MP3Gain Rust community, and is not affiliated with or endorsed by the original
+authors. Original authorship, copyright notices and license texts are preserved
+in NOTICE, LICENSE-LGPL-2.1, LICENSE-GPL-2.0 and under legacy/.
+
+This distribution contains components under two free-software licenses:
+
+- LGPL-2.1-or-later: mp3gain-core, mp3gain-replaygain, mp3gain-loudness,
+  mp3gain-mp3, mp3gain-tags, mp3gain-engine and mp3gain-harness.
+  Full text: LICENSE-LGPL-2.1.
+- GPL-2.0-or-later: mp3gain-cli, mp3gain-gui, mp3gain-i18n and mp3gain-aac.
+  Full text: LICENSE-GPL-2.0.
+
+The AAC integration vendors FAAD2 2.7 (GPL-2.0-or-later) and mp4v2 r355
+(MPL-1.1 headers / LGPL-2.0 COPYING); both license texts and provenance are
+preserved under crates/mp3gain-aac/vendor/.
+
+MP3Gain Rust fork (C) 2026 Liubis Lastre and contributors.
+Original MP3Gain (C) 2001-2009 Glen Sawyer; AACGain (C) 2004-2010 David Lasker,
+Altos Design, Inc.; see NOTICE for full attribution.

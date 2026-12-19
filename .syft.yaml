@@ -1,0 +1,4 @@
+# Configuración de Syft para el SBOM de release (anchore/sbom-action).
+# El código legado archivado no se distribuye en los artefactos.
+exclude:
+  - "./legacy/**"

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>MP3Gain Rust</string>
+  <key>CFBundleDisplayName</key>
+  <string>MP3Gain Rust</string>
+  <key>CFBundleIdentifier</key>
+  <string>io.github.mp3gain.MP3Gain</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleVersion</key>
+  <string>@VERSION@</string>
+  <key>CFBundleShortVersionString</key>
+  <string>@VERSION@</string>
+  <key>CFBundleExecutable</key>
+  <string>mp3gain-gui</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleIconFile</key>
+  <string>mp3gain.icns</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>10.15</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.utilities</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>GPL-2.0-or-later / LGPL-2.1-or-later. Copyright (C) 2026 Liubis Lastre. MP3Gain Rust, fork basado en MP3Gain por Glen Sawyer y AACGain por David Lasker (Altos Design, Inc.).</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSPrincipalClass</key>
+  <string>NSApplication</string>
+</dict>
+</plist>

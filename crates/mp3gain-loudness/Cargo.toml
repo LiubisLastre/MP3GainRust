@@ -1,0 +1,16 @@
+[package]
+name = "mp3gain-loudness"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "LGPL-2.1-or-later"
+description = "Medidor EBU R128 / ReplayGain 2.0 y true peak en Rust puro"
+publish = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+proptest = "1.11.0"
+tempfile.workspace = true

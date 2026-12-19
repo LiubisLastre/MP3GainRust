@@ -1,0 +1,17 @@
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="mp3gain.exe" product-name="MP3Gain"
+             product-version="${version}" file-version="${version}"
+             company-name="Liubis Lastre">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="mp3gain-gui.exe" product-name="MP3Gain"
+             product-version="${version}" file-version="${version}"
+             company-name="Liubis Lastre">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

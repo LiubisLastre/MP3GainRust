@@ -1,0 +1,16 @@
+[package]
+name = "mp3gain-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "LGPL-2.1-or-later"
+description = "Modelos de dominio, errores y abstracciones compartidas del rewrite de MP3Gain"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+tempfile.workspace = true

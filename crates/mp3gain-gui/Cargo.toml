@@ -1,0 +1,40 @@
+[package]
+name = "mp3gain-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-2.0-or-later"
+description = "Interfaz gráfica de escritorio del rewrite de MP3Gain"
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "mp3gain-gui"
+path = "src/main.rs"
+
+[dependencies]
+mp3gain-core = { path = "../mp3gain-core", version = "2.0.0-rc.2" }
+mp3gain-engine = { path = "../mp3gain-engine", version = "2.0.0-rc.2" }
+mp3gain-aac = { path = "../mp3gain-aac", version = "2.0.0-rc.2" }
+mp3gain-i18n = { path = "../mp3gain-i18n", version = "2.0.0-rc.2" }
+tempfile.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+png.workspace = true
+directories.workspace = true
+sys-locale.workspace = true
+chrono.workspace = true
+iced.workspace = true
+rfd.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

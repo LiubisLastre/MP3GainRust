@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MP3Gain Rust
+Comment=Lossless ReplayGain normalizer for MP3 and AAC/M4A
+Exec=mp3gain-gui
+Icon=mp3gain
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+Keywords=mp3;aac;replaygain;loudness;normalize;
+StartupNotify=true
+StartupWMClass=mp3gain-gui

@@ -1,0 +1,32 @@
+[package]
+name = "mp3gain-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-2.0-or-later"
+description = "Interfaz de línea de comandos del rewrite de MP3Gain"
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "mp3gain"
+path = "src/main.rs"
+
+[dependencies]
+mp3gain-aac = { path = "../mp3gain-aac", version = "2.0.0-rc.2" }
+mp3gain-core = { path = "../mp3gain-core", version = "2.0.0-rc.2" }
+mp3gain-engine = { path = "../mp3gain-engine", version = "2.0.0-rc.2" }
+mp3gain-i18n = { path = "../mp3gain-i18n", version = "2.0.0-rc.2" }
+mp3gain-mp3 = { path = "../mp3gain-mp3", version = "2.0.0-rc.2" }
+mp3gain-tags = { path = "../mp3gain-tags", version = "2.0.0-rc.2" }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
+
+[dev-dependencies]
+mp3gain-harness = { path = "../mp3gain-harness", version = "2.0.0-rc.2" }
+sha2.workspace = true
+tempfile.workspace = true

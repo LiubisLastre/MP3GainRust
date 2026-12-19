@@ -1,0 +1,4 @@
+schema=1
+legacy_binary_file=mp3gain
+legacy_binary_sha256=d0651c155a4fcbeb17297778e73d40147d602f7cec6d68ce88284c74af4fb82e
+cases=114

@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/mp3gain-core",
+    "crates/mp3gain-replaygain",
+    "crates/mp3gain-loudness",
+    "crates/mp3gain-mp3",
+    "crates/mp3gain-tags",
+    "crates/mp3gain-aac",
+    "crates/mp3gain-engine",
+    "crates/mp3gain-i18n",
+    "crates/mp3gain-cli",
+    "crates/mp3gain-gui",
+    "crates/mp3gain-harness",
+]
+
+[workspace.package]
+version = "2.0.0-rc.2"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Liubis Lastre", "MP3Gain Rust contributors"]
+
+[workspace.dependencies]
+thiserror = "2"
+sha2 = "0.10"
+tempfile = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+png = "0.17"
+directories = "5"
+sys-locale = "0.3"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+rfd = { version = "=0.15.4", default-features = false, features = ["xdg-portal"] }
+iced = { version = "=0.13.1", default-features = false, features = ["wgpu", "fira-sans", "svg", "advanced", "lazy", "auto-detect-theme"] }
+winreg = "0.10"
+winresource = { version = "0.1", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "deny"

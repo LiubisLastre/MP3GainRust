@@ -1,0 +1,3 @@
+encoder=LAME 64bits version 3.100 (http://lame.sf.net)
+generator=scripts/gen_real_corpus.sh
+source_wav=WAV PCM 16-bit generados por mp3gain-harness generate-wav

@@ -1,0 +1,20 @@
+[package]
+name = "mp3gain-tags"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "LGPL-2.1-or-later"
+description = "Lectura y escritura de etiquetas APE, ID3v2, ID3v1 y Lyrics3v2"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mp3gain-core = { path = "../mp3gain-core", version = "2.0.0-rc.2" }
+
+[dev-dependencies]
+proptest = "1.11.0"
+sha2.workspace = true
+tempfile.workspace = true

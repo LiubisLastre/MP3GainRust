@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mp3gain.MP3Gain</id>
+  <name>MP3Gain Rust</name>
+  <summary>Lossless ReplayGain normalizer for MP3 and AAC/M4A</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <description>
+    <p>
+      MP3Gain Rust is an independent fork and Rust rewrite of MP3Gain by Glen
+      Sawyer and AACGain by David Lasker (Altos Design, Inc.). It is not
+      affiliated with or endorsed by the original authors.
+    </p>
+    <p>
+      MP3Gain adjusts the loudness of MP3 and AAC/M4A files without re-encoding
+      audio by modifying only the global gain fields and the managed ReplayGain
+      tags.
+    </p>
+    <ul>
+      <li>Classic ReplayGain analysis compatible with MP3Gain 1.6.2</li>
+      <li>Optional EBU R128 / ReplayGain 2.0 mode with true peak</li>
+      <li>Lossless AAC-LC editing in MP4/M4A/M4V containers</li>
+      <li>Atomic writes, backups, preview and undo</li>
+    </ul>
+  </description>
+  <developer_name>Liubis Lastre</developer_name>
+  <launchable type="desktop-id">io.github.mp3gain.MP3Gain.desktop</launchable>
+  <provides>
+    <binary>mp3gain-gui</binary>
+    <binary>mp3gain</binary>
+  </provides>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

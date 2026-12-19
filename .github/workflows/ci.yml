@@ -1,0 +1,330 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Dependencias de sistema (GUI y vendor C/C++, Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libwayland-dev pkg-config
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dependencias de sistema (GUI y vendor C/C++, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libwayland-dev pkg-config
+      - name: Pruebas del workspace
+        run: cargo test --workspace --all-targets
+      - name: Verificar corpus sintético
+        run: cargo run -p mp3gain-harness -- verify-corpus tests/corpus/fixtures
+      - name: Verificar catálogos de idioma
+        run: cargo run -p mp3gain-harness -- check-locales locales
+      - name: Verificar golden Fase 2
+        run: cargo run -p mp3gain-harness -- verify-phase2-golden tests/corpus tests/golden
+      - name: Verificar golden R128 (motor)
+        run: cargo run -p mp3gain-harness -- verify-r128-golden tests/corpus tests/golden-r128
+      - name: Verificar golden R128 con la CLI
+        if: runner.os == 'Linux'
+        run: |
+          cargo build -p mp3gain-cli
+          cargo run -p mp3gain-harness -- check-r128-golden target/debug/mp3gain tests/corpus tests/golden-r128
+      - name: Verificar golden Fase 3 con la CLI
+        run: cargo test -p mp3gain-cli --test golden_compat
+      - name: Verificar coherencia de golden AAC
+        run: cargo run -p mp3gain-harness -- verify-aac-golden tests/golden-aac
+
+  asan:
+    name: ASan (vendor C/C++)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: asan
+      - name: Dependencias del vendor C/C++
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential
+      - name: Pruebas de mp3gain-aac con AddressSanitizer
+        env:
+          CARGO_TARGET_DIR: target
+        run: bash scripts/run_asan.sh
+
+  gui:
+    name: GUI (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dependencias de sistema (GUI y vendor C/C++, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libwayland-dev pkg-config
+      - name: Compilar binario GUI sin lanzar ventana
+        run: cargo build -p mp3gain-gui --bin mp3gain-gui
+      - name: Pruebas headless de la GUI
+        run: cargo test -p mp3gain-gui -p mp3gain-i18n
+
+  msrv:
+    name: MSRV 1.85.0
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Dependencias de sistema (GUI y vendor C/C++, Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libwayland-dev pkg-config
+      - run: cargo +1.85.0 check --workspace --all-targets
+
+  deny:
+    name: Licencias y bans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  audit:
+    name: Auditoría de seguridad
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  legacy-oracle:
+    name: Oráculo legado y golden baselines
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Instalar dependencias del oráculo y de la GUI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libmpg123-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libwayland-dev pkg-config
+      - name: Construir mp3gain 1.6.2
+        run: make -C legacy/mp3gain mp3gain
+      - name: Comprobar golden baselines contra el legado
+        env:
+          MP3GAIN_LEGACY_BIN: ${{ github.workspace }}/legacy/mp3gain/mp3gain
+        run: |
+          cargo run -p mp3gain-harness -- verify-golden tests/golden
+          cargo run -p mp3gain-harness -- check-golden "$MP3GAIN_LEGACY_BIN" tests/corpus tests/golden
+          cargo test --workspace --all-targets
+
+  aac-oracle:
+    name: Oráculo AACGain y golden AAC
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Instalar dependencias del oráculo AAC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool-bin pkg-config libmpg123-dev bzip2 curl patch ca-certificates texinfo
+      - name: Construir oráculo AACGain 1.9
+        run: bash scripts/build_aac_oracle.sh target/legacy
+      - name: Comprobar golden AAC contra el oráculo
+        run: |
+          cargo run -p mp3gain-harness -- verify-aac-golden tests/golden-aac
+          cargo run -p mp3gain-harness -- check-aac-golden target/legacy/aacgain tests/corpus tests/golden-aac
+      - name: Comprobar golden AAC contra la CLI Rust
+        run: |
+          cargo build -p mp3gain-cli
+          cargo run -p mp3gain-harness -- check-aac-golden target/debug/mp3gain tests/corpus tests/golden-aac
+
+  loudness-ffmpeg:
+    name: Contraste EBU R128 con FFmpeg
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Instalar FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Contraste opcional del medidor con FFmpeg
+        env:
+          MP3GAIN_FFMPEG_BIN: ffmpeg
+        run: cargo test -p mp3gain-loudness --test ffmpeg_contrast -- --nocapture
+
+  docs:
+    name: Manual mdBook
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Comprobar enlaces del manual
+        run: cargo run -p mp3gain-harness -- check-manual-links docs/manual
+      - name: Instalar mdBook
+        run: cargo install mdbook --version 0.4.40 --locked
+      - name: Construir manual (inglés)
+        run: mdbook build docs/manual/en
+      - name: Construir manual (español)
+        run: mdbook build docs/manual/es
+
+  windows-package:
+    name: Empaquetado Windows (NSIS + ZIP)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Instalar NSIS
+        run: choco install nsis --no-progress -y
+      - name: Compilar binarios Windows
+        run: cargo build --release --locked -p mp3gain-cli -p mp3gain-gui
+      - name: Empaquetar NSIS y ZIP portable
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Version "0.0.0-ci" -TargetDir "target/release" -OutDir "dist"
+      - name: Verificar artefactos y prueba de humo
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/MP3Gain-*-portable.zip | Select-Object -First 1
+          $setup = Get-ChildItem dist/MP3Gain-*-setup.exe | Select-Object -First 1
+          if (-not $zip -or -not $setup) { throw "Faltan artefactos de Windows" }
+          $extract = Join-Path $env:RUNNER_TEMP "mp3gain-zip"
+          Expand-Archive -Path $zip.FullName -DestinationPath $extract -Force
+          foreach ($name in @("mp3gain.exe", "mp3gain-gui.exe", "LICENSE", "LICENSE-GPL-2.0", "LICENSE-LGPL-2.1", "NOTICE", "README.md")) {
+            if (-not (Test-Path (Join-Path $extract $name))) { throw "Falta $name en el ZIP portable" }
+          }
+          & (Join-Path $extract "mp3gain.exe") --version
+          $guiVersion = (Get-Item (Join-Path $extract "mp3gain-gui.exe")).VersionInfo.ProductVersion
+          if (-not $guiVersion) { throw "El ejecutable GUI no tiene recurso de versión" }
+          $installDir = Join-Path $env:RUNNER_TEMP "mp3gain-install"
+          Start-Process -FilePath $setup.FullName -ArgumentList "/S", "/D=$installDir" -Wait
+          if (-not (Test-Path (Join-Path $installDir "mp3gain-gui.exe"))) { throw "El instalador no instaló la GUI" }
+          if (-not (Test-Path (Join-Path $installDir "mp3gain.exe"))) { throw "El instalador no instaló la CLI" }
+
+  linux-package:
+    name: Empaquetado Linux (AppImage, .deb, tarball)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dependencias de compilación y empaquetado
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libwayland-dev pkg-config desktop-file-utils appstream
+      - name: Descargar appimagetool fijado (1.9.1)
+        run: |
+          curl -fsSL -o /usr/local/bin/appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+          chmod +x /usr/local/bin/appimagetool
+      - name: Compilar binarios Linux
+        run: cargo build --release --locked -p mp3gain-cli -p mp3gain-gui
+      - name: Empaquetar Linux
+        env:
+          APPIMAGETOOL: /usr/local/bin/appimagetool
+        run: bash packaging/linux/package.sh "0.0.0-ci" target/release dist
+      - name: Verificar artefactos Linux
+        run: |
+          ls -l dist
+          test -f "dist/mp3gain_0.0.0~ci-1_amd64.deb"
+          test -f "dist/MP3Gain-0.0.0-ci-linux-x86_64.AppImage"
+          test -f "dist/mp3gain-0.0.0-ci-linux-x86_64-cli.tar.gz"
+          desktop-file-validate packaging/linux/io.github.mp3gain.MP3Gain.desktop
+          mkdir -p verify-deb
+          dpkg-deb -x "dist/mp3gain_0.0.0~ci-1_amd64.deb" verify-deb
+          appstreamcli validate --no-net verify-deb/usr/share/metainfo/io.github.mp3gain.MP3Gain.metainfo.xml
+          ./verify-deb/usr/bin/mp3gain --version
+          tar -tzf "dist/mp3gain-0.0.0-ci-linux-x86_64-cli.tar.gz" | grep -q '^\./mp3gain$'
+          APPIMAGE_EXTRACT_AND_RUN=1 ./dist/MP3Gain-0.0.0-ci-linux-x86_64.AppImage --cli --version
+
+  macos-package:
+    name: Empaquetado macOS (.app y DMG)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Añadir targets universales
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Compilar binarios (x86_64)
+        run: cargo build --release --locked --target x86_64-apple-darwin -p mp3gain-cli -p mp3gain-gui
+      - name: Compilar binarios (arm64)
+        run: cargo build --release --locked --target aarch64-apple-darwin -p mp3gain-cli -p mp3gain-gui
+      - name: Empaquetar universal con fallback por arquitectura
+        run: |
+          set -euo pipefail
+          mkdir -p target/universal/release
+          if lipo -create -output target/universal/release/mp3gain \
+               target/x86_64-apple-darwin/release/mp3gain target/aarch64-apple-darwin/release/mp3gain \
+             && lipo -create -output target/universal/release/mp3gain-gui \
+               target/x86_64-apple-darwin/release/mp3gain-gui target/aarch64-apple-darwin/release/mp3gain-gui; then
+            bash packaging/macos/package.sh "0.0.0-ci" dist target/universal/release universal
+          else
+            echo "::warning::lipo falló; se publican DMG por arquitectura"
+            bash packaging/macos/package.sh "0.0.0-ci" dist target/x86_64-apple-darwin/release x86_64
+            bash packaging/macos/package.sh "0.0.0-ci" dist target/aarch64-apple-darwin/release arm64
+          fi
+      - name: Verificar artefactos macOS
+        run: |
+          ls -l dist
+          DMG="$(ls dist/MP3Gain-*-macos-*.dmg | head -n 1)"
+          test -n "$DMG"
+          MOUNT="$(hdiutil attach "$DMG" -nobrowse -readonly | grep -o '/Volumes/.*' | head -n 1)"
+          test -x "$MOUNT/MP3Gain.app/Contents/MacOS/mp3gain-gui"
+          test -x "$MOUNT/MP3Gain.app/Contents/MacOS/mp3gain"
+          "$MOUNT/MP3Gain.app/Contents/MacOS/mp3gain" --version
+          codesign --verify --deep --strict "$MOUNT/MP3Gain.app"
+          hdiutil detach "$MOUNT" -quiet

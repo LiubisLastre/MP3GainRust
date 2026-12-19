@@ -1,0 +1,29 @@
+[package]
+name = "mp3gain-aac"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-2.0-or-later"
+description = "Soporte AAC en MP4/M4A/M4V para el rewrite de MP3Gain (FFI encapsulada sobre FAAD2 2.7 y mp4v2 r355)"
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+name = "mp3gain_aac"
+path = "src/lib.rs"
+
+[dependencies]
+mp3gain-core = { path = "../mp3gain-core", version = "2.0.0-rc.2" }
+mp3gain-engine = { path = "../mp3gain-engine", version = "2.0.0-rc.2" }
+tempfile.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest = "1.11.0"
+sha2.workspace = true
+
+[build-dependencies]
+cc = "1"

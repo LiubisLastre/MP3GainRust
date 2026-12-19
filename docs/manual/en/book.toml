@@ -1,0 +1,7 @@
+[book]
+title = "MP3Gain / AACGain — User Manual"
+language = "en"
+src = "src"
+
+[output.html]
+default-theme = "light"

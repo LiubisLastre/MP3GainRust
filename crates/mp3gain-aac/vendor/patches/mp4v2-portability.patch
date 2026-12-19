@@ -1,0 +1,283 @@
+--- mp4v2/libplatform/io/File_win32.cpp
++++ mp4v2/libplatform/io/File_win32.cpp
+@@ -1,9 +1,49 @@
+ #include "libplatform/impl.h"
+ 
++#include <string>
++
+ namespace mp4v2 { namespace platform { namespace io {
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+ 
++// mp3gain-aac: rutas UTF-8 y largas en Windows. mp4v2 r355 usa CreateFileA,
++// que depende de la página de códigos ANSI y de MAX_PATH. Se convierte el
++// nombre UTF-8 a UTF-16 y se usa CreateFileW; para rutas absolutas se prueba
++// además el prefijo "\\?\".
++static std::wstring
++widenUtf8Path( const std::string& name )
++{
++    if( name.empty() )
++        return std::wstring();
++    const int sourceLength = static_cast<int>( name.size() );
++    const int length = MultiByteToWideChar(
++        CP_UTF8, MB_ERR_INVALID_CHARS, name.c_str(), sourceLength, NULL, 0 );
++    if( length <= 0 )
++        return std::wstring();
++    std::wstring wide( static_cast<size_t>( length ), L'\0' );
++    if( MultiByteToWideChar(
++            CP_UTF8, MB_ERR_INVALID_CHARS, name.c_str(), sourceLength,
++            &wide[0], length ) <= 0 )
++        return std::wstring();
++    return wide;
++}
++
++static std::wstring
++toExtendedWin32Path( const std::wstring& path )
++{
++    std::wstring normalized = path;
++    for( size_t i = 0; i < normalized.size(); i++ )
++    {
++        if( normalized[i] == L'/' )
++            normalized[i] = L'\\';
++    }
++    if( normalized.size() >= 3 && normalized[1] == L':' && normalized[2] == L'\\' )
++        return L"\\\\?\\" + normalized;
++    if( normalized.size() >= 2 && normalized[0] == L'\\' && normalized[1] == L'\\' )
++        return L"\\\\?\\UNC\\" + normalized.substr( 2 );
++    return normalized;
++}
++
+ class StandardFileProvider : public FileProvider
+ {
+ public:
+@@ -56,7 +96,22 @@
+             break;
+     }
+ 
+-    _handle = CreateFileA( name.c_str(), access, share, NULL, crdisp, flags, NULL );
++    const std::wstring wideName = widenUtf8Path( name );
++    if( !wideName.empty() )
++    {
++        _handle = CreateFileW( wideName.c_str(), access, share, NULL, crdisp, flags, NULL );
++        if( _handle == INVALID_HANDLE_VALUE )
++        {
++            const std::wstring extendedName = toExtendedWin32Path( wideName );
++            if( extendedName != wideName )
++                _handle = CreateFileW(
++                    extendedName.c_str(), access, share, NULL, crdisp, flags, NULL );
++        }
++    }
++    else
++    {
++        _handle = CreateFileA( name.c_str(), access, share, NULL, crdisp, flags, NULL );
++    }
+     return _handle == INVALID_HANDLE_VALUE;
+ }
+ 
+--- mp4v2/libplatform/io/FileSystem_win32.cpp
++++ mp4v2/libplatform/io/FileSystem_win32.cpp
+@@ -1,14 +1,58 @@
+ #include "libplatform/impl.h"
+ 
++#include <string>
++
+ namespace mp4v2 { namespace platform { namespace io {
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+ 
++// mp3gain-aac: rutas UTF-8 y largas en Windows. Las APIs ANSI dependen de la
++// página de códigos; se convierten los nombres a UTF-16 y se usan FindFirstFileW,
++// GetFileAttributesExW y _wrename/_wremove.
++static std::wstring
++widenUtf8Path( const std::string& name )
++{
++    if( name.empty() )
++        return std::wstring();
++    const int sourceLength = static_cast<int>( name.size() );
++    const int length = MultiByteToWideChar(
++        CP_UTF8, MB_ERR_INVALID_CHARS, name.c_str(), sourceLength, NULL, 0 );
++    if( length <= 0 )
++        return std::wstring();
++    std::wstring wide( static_cast<size_t>( length ), L'\0' );
++    if( MultiByteToWideChar(
++            CP_UTF8, MB_ERR_INVALID_CHARS, name.c_str(), sourceLength,
++            &wide[0], length ) <= 0 )
++        return std::wstring();
++    return wide;
++}
++
++static std::wstring
++toExtendedWin32Path( const std::wstring& path )
++{
++    std::wstring normalized = path;
++    for( size_t i = 0; i < normalized.size(); i++ )
++    {
++        if( normalized[i] == L'/' )
++            normalized[i] = L'\\';
++    }
++    if( normalized.size() >= 3 && normalized[1] == L':' && normalized[2] == L'\\' )
++        return L"\\\\?\\" + normalized;
++    if( normalized.size() >= 2 && normalized[0] == L'\\' && normalized[1] == L'\\' )
++        return L"\\\\?\\UNC\\" + normalized.substr( 2 );
++    return normalized;
++}
++
++///////////////////////////////////////////////////////////////////////////////
++
+ bool
+ FileSystem::exists( string path_ )
+ {
+-    WIN32_FIND_DATAA buf;
+-    HANDLE h = FindFirstFileA( path_.c_str(), &buf );
++    const std::wstring wide = widenUtf8Path( path_ );
++    if( wide.empty() )
++        return false;
++    WIN32_FIND_DATAW buf;
++    HANDLE h = FindFirstFileW( wide.c_str(), &buf );
+     if( h == INVALID_HANDLE_VALUE )
+         return false;
+     FindClose( h );
+@@ -20,8 +64,11 @@
+ bool
+ FileSystem::isDirectory( string path_ )
+ {
+-    WIN32_FIND_DATAA buf;
+-    HANDLE h = FindFirstFileA( path_.c_str(), &buf );
++    const std::wstring wide = widenUtf8Path( path_ );
++    if( wide.empty() )
++        return false;
++    WIN32_FIND_DATAW buf;
++    HANDLE h = FindFirstFileW( wide.c_str(), &buf );
+     if( h == INVALID_HANDLE_VALUE )
+         return false;
+     FindClose( h );
+@@ -33,8 +80,11 @@
+ bool
+ FileSystem::isFile( string path_ )
+ {
+-    WIN32_FIND_DATAA buf;
+-    HANDLE h = FindFirstFileA( path_.c_str(), &buf );
++    const std::wstring wide = widenUtf8Path( path_ );
++    if( wide.empty() )
++        return false;
++    WIN32_FIND_DATAW buf;
++    HANDLE h = FindFirstFileW( wide.c_str(), &buf );
+     if( h == INVALID_HANDLE_VALUE )
+         return false;
+     FindClose( h );
+@@ -47,9 +97,17 @@
+ FileSystem::getFileSize( string path_, File::Size& size_ )
+ {
+     size_ = 0;
+-    WIN32_FILE_ATTRIBUTE_DATA data;
+-    if( !GetFileAttributesExA( path_.c_str(), GetFileExInfoStandard, (LPVOID)&data ))
++    std::wstring wide = widenUtf8Path( path_ );
++    if( wide.empty() )
+         return true;
++    WIN32_FILE_ATTRIBUTE_DATA data;
++    if( !GetFileAttributesExW( wide.c_str(), GetFileExInfoStandard, (LPVOID)&data ))
++    {
++        const std::wstring extended = toExtendedWin32Path( wide );
++        if( extended == wide
++            || !GetFileAttributesExW( extended.c_str(), GetFileExInfoStandard, (LPVOID)&data ) )
++            return true;
++    }
+     size_ = ((File::Size)data.nFileSizeHigh << 32) | data.nFileSizeLow;
+     return false;
+ }
+@@ -59,11 +117,15 @@
+ bool
+ FileSystem::rename( string from, string to )
+ {
++    const std::wstring wideFrom = widenUtf8Path( from );
++    const std::wstring wideTo = widenUtf8Path( to );
++    if( wideFrom.empty() || wideTo.empty() )
++        return true;
+     if( exists( to )) {
+-        if( ::remove( to.c_str() ))
++        if( ::_wremove( wideTo.c_str() ))
+             return true;
+     }
+-    return ::rename( from.c_str(), to.c_str() ) != 0;
++    return ::_wrename( wideFrom.c_str(), wideTo.c_str() ) != 0;
+ }
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+--- mp4v2/include/mp4v2/platform.h
++++ mp4v2/include/mp4v2/platform.h
+@@ -7,26 +7,18 @@
+ #include <stdio.h>
+ #include <stdarg.h>
+ 
+-#if defined( _WIN32 ) && !defined( __MINGW32__ )
+-    typedef char      int8_t;
+-    typedef short     int16_t;
+-    typedef int       int32_t;
+-    typedef long long int64_t;
+-
+-    typedef unsigned char      uint8_t;
+-    typedef unsigned short     uint16_t;
+-    typedef unsigned int       uint32_t;
+-    typedef unsigned long long uint64_t;
+-#else
+-#   include <stdint.h>
+-#endif
++/* mp3gain-aac: los compiladores modernos (MSVC 2010+, MinGW, GCC, Clang)
++ * proporcionan <stdint.h>; se evita la redefinición manual de intX_t. */
++#include <stdint.h>
+ 
+ #if defined( _WIN32 ) || defined( __MINGW32__ )
+ #   if defined( _WINDLL ) || defined( DLL_EXPORT )
+ #       define MP4V2_EXPORT __declspec(dllexport)
+-#   elif defined( _DLL ) || defined( DLL_IMPORT ) 
++#   elif defined( DLL_IMPORT )
+ #       define MP4V2_EXPORT __declspec(dllimport)
+ #   else
++       /* mp3gain-aac: _DLL lo define MSVC con /MD para la CRT; no implica
++        * que mp4v2 se enlace como DLL. Solo DLL_IMPORT/DLL_EXPORT lo indican. */
+ #       define MP4V2_EXPORT
+ #   endif
+ #else
+--- mp4v2/libplatform/platform_win32.h
++++ mp4v2/libplatform/platform_win32.h
+@@ -65,15 +65,30 @@
+ ///////////////////////////////////////////////////////////////////////////////
+ 
+ // some macros for constant expressions
++#ifndef INT8_C
+ #define INT8_C(x)    x
++#endif
++#ifndef INT16_C
+ #define INT16_C(x)   x
++#endif
++#ifndef INT32_C
+ #define INT32_C(x)   x ## L
++#endif
++#ifndef INT64_C
+ #define INT64_C(x)   x ## LL
+-
++#endif
++#ifndef UINT8_C
+ #define UINT8_C(x)   x
++#endif
++#ifndef UINT16_C
+ #define UINT16_C(x)  x
++#endif
++#ifndef UINT32_C
+ #define UINT32_C(x)  x ## UL
++#endif
++#ifndef UINT64_C
+ #define UINT64_C(x)  x ## ULL
++#endif
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+ 
+@@ -87,7 +102,7 @@
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+ 
+-#define snprintf(s,n,...)  _snprintf(s,n,__VA_ARGS__)
++/* mp3gain-aac: MSVC moderno proporciona snprintf C99; no se redefine. */
+ #define strcasecmp(s1,s2)  _stricmp(s1,s2)
+ #define strdup(s)          _strdup(s)
+ 

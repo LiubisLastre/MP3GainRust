@@ -1,0 +1,6 @@
+encoder=ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
+generator=scripts/gen_aac_corpus.sh
+source_wav=WAV PCM 16-bit generados por mp3gain-harness generate-wav
+settings=aac nativo; CBR 128k/192k/64k/256k y VBR -q:a 3; M4A sin faststart salvo aac_stereo_44100_lc_128k_faststart.m4a
+metadata=title/artist/album/date y carátula PNG 16x16 adjunta
+reject_fixtures=alac_stereo_44100.m4a, multi_audio.m4a, truncated.m4a, not_mp4.bin, drm_fake.m4p

@@ -1,0 +1,23 @@
+--- faad2/libfaad/common.h
++++ faad2/libfaad/common.h
+@@ -314,17 +314,10 @@
+ 
+ 
+   #if defined(_WIN32) && !defined(__MINGW32__)
++    /* mp3gain-aac: MSVC moderno (x64/ARM64) no admite __asm inline y
++     * proporciona lrintf en <math.h>; se usa la función de la CRT. */
+     #define HAS_LRINTF
+-    static INLINE int lrintf(float f)
+-    {
+-        int i;
+-        __asm
+-        {
+-            fld   f
+-            fistp i
+-        }
+-        return i;
+-    }
++    #include <math.h>
+   #elif (defined(__i386__) && defined(__GNUC__) && \
+ 	!defined(__CYGWIN__) && !defined(__MINGW32__))
+     #ifndef HAVE_LRINTF
